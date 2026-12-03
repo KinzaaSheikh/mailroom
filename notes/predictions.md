@@ -1,6 +1,7 @@
 # Predictions
 
-Write each prediction here before the run. Never change it afterwards.
+total subscribers: 24
+In each group: 8
 
 ## Step 0: The base
 

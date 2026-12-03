@@ -1,6 +1,6 @@
 from datetime import date
 
-from mailroom import count_subscribers, count_in_group, count_since, next_send_date
+from mailroom import count_subscribers, count_in_group, count_since, next_send_date, check_subject, check_issue
 
 
 def test_counts_total_subscribers():
@@ -20,3 +20,114 @@ def test_counts_subscribers_joined_in_last_30_days():
 def test_next_send_is_first_monday_of_next_month():
     assert next_send_date(date(2026, 11, 20)) == date(2026, 12, 7)
     assert next_send_date(date(2026, 12, 7)) == date(2027, 1, 4)
+
+
+def test_subject_with_no_problems():
+    assert check_subject("Subject: The Steep Club opens Monday") == []
+
+
+def test_subject_at_fifty_characters_has_no_problems():
+    assert check_subject("Subject: Your Steep Club box ships on Monday with new teas.") == []
+
+
+def test_subject_over_fifty_characters_is_too_long():
+    assert check_subject("Subject: Your Steep Club box ships on Monday with fresh teas") == ["too long"]
+
+
+def test_empty_subject_is_a_problem():
+    assert check_subject("Subject: ") == ["empty"]
+
+
+def test_subject_of_only_spaces_is_a_problem():
+    assert check_subject("Subject:    ") == ["empty"]
+
+
+def test_missing_subject_line_is_a_problem():
+    assert check_subject("Preview: something") == ["missing"]
+
+
+def test_issue_01_has_no_problems():
+    with open("issues/issue-01.md") as f:
+        text = f.read()
+    assert check_issue(text) == []
+
+
+def test_preview_over_ninety_characters_is_too_long():
+    text = """Subject: The Steep Club opens Monday
+Preview: Your monthly tea box, chosen by our blenders. Founding members get the first full box free.
+
+Hi {{first_name}},
+
+You joined our waitlist because you love good tea. On Monday, The Steep Club opens: a box of three loose-leaf teas each month, picked by our blenders and sent to your door.
+
+As a founding member, your first box is on us. Pick your teas, skip a month whenever you like, and cancel in two clicks.
+
+[Join The Steep Club](https://kettlebird.example/steep-club)
+
+Steep well,
+The Kettlebird Tea team
+
+You're getting this because you joined the Kettlebird Tea waitlist.
+Kettlebird Tea, {{company_address}} · Unsubscribe: {{unsubscribe_url}}"""
+    assert check_issue(text) == ["preview is too long"]
+
+
+def test_missing_first_name_greeting_is_a_problem():
+    text = """Subject: The Steep Club opens Monday
+Preview: Your monthly tea box, chosen by our blenders. Founding members get the first box free.
+
+Hi there,
+
+You joined our waitlist because you love good tea. On Monday, The Steep Club opens: a box of three loose-leaf teas each month, picked by our blenders and sent to your door.
+
+As a founding member, your first box is on us. Pick your teas, skip a month whenever you like, and cancel in two clicks.
+
+[Join The Steep Club](https://kettlebird.example/steep-club)
+
+Steep well,
+The Kettlebird Tea team
+
+You're getting this because you joined the Kettlebird Tea waitlist.
+Kettlebird Tea, {{company_address}} · Unsubscribe: {{unsubscribe_url}}"""
+    assert check_issue(text) == ["missing greeting"]
+
+
+def test_two_links_is_a_problem():
+    text = """Subject: The Steep Club opens Monday
+Preview: Your monthly tea box, chosen by our blenders. Founding members get the first box free.
+
+Hi {{first_name}},
+
+You joined our waitlist because you love good tea. On Monday, The Steep Club opens: a box of three loose-leaf teas each month, picked by our blenders and sent to your door.
+
+As a founding member, your first box is on us. Pick your teas, skip a month whenever you like, and cancel in two clicks.
+
+[Join The Steep Club](https://kettlebird.example/steep-club)
+
+Read more about our teas on [our blog](http://kettlebird.example/blog).
+
+Steep well,
+The Kettlebird Tea team
+
+You're getting this because you joined the Kettlebird Tea waitlist.
+Kettlebird Tea, {{company_address}} · Unsubscribe: {{unsubscribe_url}}"""
+    assert check_issue(text) == ["must have exactly one link"]
+
+
+def test_missing_footer_and_greeting_is_two_problems():
+    text = """Subject: The Steep Club opens Monday
+Preview: Your monthly tea box, chosen by our blenders. Founding members get the first box free.
+
+Hi there,
+
+You joined our waitlist because you love good tea. On Monday, The Steep Club opens: a box of three loose-leaf teas each month, picked by our blenders and sent to your door.
+
+As a founding member, your first box is on us. Pick your teas, skip a month whenever you like, and cancel in two clicks.
+
+[Join The Steep Club](https://kettlebird.example/steep-club)
+
+Steep well,
+The Kettlebird Tea team
+
+Thanks for reading!"""
+    assert check_issue(text) == ["missing greeting", "missing footer"]

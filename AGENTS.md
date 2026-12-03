@@ -27,3 +27,5 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
   (test_mailroom.py), one per behavior, named for the behavior it checks.
 - Never read today's date inside the logic. Pass the run date in.
 - When something breaks, show me the full error before changing anything.
+- I decide the test cases and their answers. Never change an expected
+  answer to make a test pass.

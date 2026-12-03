@@ -22,7 +22,8 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
 - When the code uses something new, show me that piece first and ask me to
   predict what it does. Stay quiet while I guess. Then run it, and explain a
   line only when I ask.
-- Behaviors first. I give the expected answers, you write them as checks,
-  show them failing, then write the code.
+- Behaviors first. I give the expected answers, you write them as tests,
+  show them failing, then write the code. The checks are now pytest tests
+  (test_mailroom.py), one per behavior, named for the behavior it checks.
 - Never read today's date inside the logic. Pass the run date in.
 - When something breaks, show me the full error before changing anything.

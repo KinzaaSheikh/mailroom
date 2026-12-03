@@ -11,6 +11,8 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
   and @resend.dev for practice sends.
 - Sending works only against the practice server on localhost.
 - Commit and push after every step.
+- One module per job, in src/mailroom: subscribers and dates, the checks,
+  and the commands. Only the commands module prints.
 
 ## How I learn
 

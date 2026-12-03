@@ -1,6 +1,7 @@
 from datetime import date
 
-from mailroom import count_subscribers, count_in_group, count_since, next_send_date, check_subject, check_issue
+from mailroom.subscribers import count_subscribers, count_in_group, count_since, next_send_date
+from mailroom.checks import check_subject, check_issue
 
 
 def test_counts_total_subscribers():

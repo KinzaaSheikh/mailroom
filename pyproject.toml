@@ -8,3 +8,10 @@ dependencies = []
 dev = [
     "pytest>=9.2.0",
 ]
+
+[project.scripts]
+mailroom = "mailroom.commands:main"
+
+[build-system]
+requires = ["uv_build>=0.13.4,<0.14"]
+build-backend = "uv_build"

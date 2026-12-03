@@ -1,0 +1,42 @@
+def check_subject(issue_text):
+    problems = []
+    parts = issue_text.split("Subject:", 1)
+    if len(parts) < 2:
+        problems.append("missing")
+        return problems
+
+    line = parts[1].split("\n")[0]
+    subject = line.strip()
+    if subject == "":
+        problems.append("empty")
+    elif len(subject) > 50:
+        problems.append("too long")
+    return problems
+
+
+def check_issue(issue_text):
+    problems = []
+
+    for problem in check_subject(issue_text):
+        problems.append(problem)
+
+    preview_parts = issue_text.split("Preview:", 1)
+    if len(preview_parts) == 2:
+        preview_line = preview_parts[1].split("\n")[0]
+        preview = preview_line.strip()
+        if len(preview) > 90:
+            problems.append("preview is too long")
+
+    if "{{first_name}}" not in issue_text:
+        problems.append("missing greeting")
+
+    link_count = len(issue_text.split("](http")) - 1
+    if link_count != 1:
+        problems.append("must have exactly one link")
+
+    has_signoff_line = "You're getting this because" in issue_text
+    has_unsubscribe = "Unsubscribe: {{unsubscribe_url}}" in issue_text
+    if not has_signoff_line or not has_unsubscribe:
+        problems.append("missing footer")
+
+    return problems

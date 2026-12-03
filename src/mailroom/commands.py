@@ -1,0 +1,35 @@
+import sys
+from datetime import date
+
+from mailroom.subscribers import GROUPS, count_subscribers, count_in_group, count_since, parse_date, next_send_date
+
+
+def get_option(args, name):
+    if name in args:
+        index = args.index(name)
+        return args[index + 1]
+    return None
+
+
+def main():
+    args = sys.argv[1:]
+    command = args[0]
+    path = "data/subscribers.csv"
+
+    run_date_text = get_option(args, "--run-date")
+    if run_date_text:
+        run_date = parse_date(run_date_text)
+    else:
+        run_date = date.today()
+
+    if command == "subscribers":
+        since_days_text = get_option(args, "--since-days")
+        if since_days_text:
+            days = int(since_days_text)
+            print(f"Subscribers in the last {days} days: {count_since(path, run_date, days)}")
+        else:
+            print(f"Total subscribers: {count_subscribers(path)}")
+            for group in GROUPS:
+                print(f"{group}: {count_in_group(path, group)}")
+    elif command == "next-send":
+        print(f"Next send: {next_send_date(run_date)}")

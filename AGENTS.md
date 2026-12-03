@@ -24,3 +24,4 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
   line only when I ask.
 - Behaviors first. I give the expected answers, you write them as checks,
   show them failing, then write the code.
+- Never read today's date inside the logic. Pass the run date in.

@@ -15,7 +15,7 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
 ## How I learn
 
 - I am new to Python.
-- I have completed up to 13.11 of https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/
+- I have completed up to 13.12 of https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/
   and I update this number as I learn.
 - Write only with what I have learned. If something new would really help,
   stop and tell me its name in one line. I decide.
@@ -29,3 +29,6 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
 - When something breaks, show me the full error before changing anything.
 - I decide the test cases and their answers. Never change an expected
   answer to make a test pass.
+- Subject/preview length is counted as Python's len() counts it (code
+  points), not as a person would see it. An emoji built from more than
+  one code point (like 👍🏽) can count as longer than it looks.

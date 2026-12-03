@@ -46,6 +46,12 @@ def test_missing_subject_line_is_a_problem():
     assert check_subject("Preview: something") == ["missing"]
 
 
+def test_subject_length_counts_the_emoji_as_two_characters():
+    # 👍🏽 is two code points (thumbs up + skin tone), so len() counts this
+    # subject as 51, even though it looks like 50 characters.
+    assert check_subject("Subject: 👍🏽 Thanks for joining the Steep Club this season!!!") == ["too long"]
+
+
 def test_issue_01_has_no_problems():
     with open("issues/issue-01.md") as f:
         text = f.read()

@@ -67,6 +67,15 @@ def main() -> None:
         print(f"Status: {status}")
         print(f"Id: {result}")
         print(f"Email status: {email_status(client, url, key, result)}")
+    elif command == "check":
+        issue = read_issue(args[1])
+        problems = check_issue(issue.text)
+        if problems:
+            print(f"{issue.name} has problems:")
+            for problem in problems:
+                print(f"  {problem}")
+        else:
+            print(f"{issue.name}: no problems.")
     elif command == "send":
         issue = read_issue(args[1])
         problems = check_issue(issue.text)

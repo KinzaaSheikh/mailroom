@@ -30,6 +30,11 @@ def check_issue(issue_text: str) -> list[str]:
         if len(preview) > 90:
             problems.append("preview is too long")
 
+    subject = line_after(issue_text, "Subject:")
+    preview = line_after(issue_text, "Preview:")
+    if subject != "" and subject.lower() in preview.lower():
+        problems.append("preview repeats the subject")
+
     if "{{first_name}}" not in issue_text:
         problems.append("missing greeting")
 

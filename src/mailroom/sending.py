@@ -3,6 +3,8 @@ import time
 from datetime import date
 
 import httpx
+import resend
+from resend.exceptions import ResendError
 from pydantic import BaseModel
 
 from mailroom.checks import Issue, address_problem, recipient_problem
@@ -77,6 +79,23 @@ def send_entry(client: httpx.Client, url: str, key: str, entry: PlanEntry) -> tu
     except httpx.ConnectError:
         return 0, not_running(url)
     return read_answer(response)
+
+
+def send_entry_with_resend(url: str, key: str, entry: PlanEntry) -> tuple[int, str]:
+    problem = send_problem(url, entry.to)
+    if problem:
+        return 0, problem
+    resend.api_url = url
+    resend.api_key = key
+    params: resend.Emails.SendParams = {"from": SENDER, "to": entry.to, "subject": entry.subject, "text": entry.text}
+    try:
+        sent = resend.Emails.send(params)
+    except ResendError as error:
+        if error.error_type == "HttpClientError":
+            return 0, not_running(url)
+        # Every other status, 422 included, is reported once and never retried.
+        return int(error.code), error.message
+    return 200, sent["id"]
 
 
 def send_email(client: httpx.Client, url: str, key: str, to: str, issue: Issue) -> tuple[int, str]:

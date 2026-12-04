@@ -158,17 +158,33 @@ def test_personalize_puts_first_name_in_and_leaves_unsubscribe_url() -> None:
     assert "{{unsubscribe_url}}" in text
 
 
-def test_import_accepts_maria_sara_tom_and_ines() -> None:
-    accepted, rejected = import_signups("data/new-signups.csv")
+def test_import_accepts_maria_and_ines() -> None:
+    accepted, rejected = import_signups("data/new-signups.csv", date(2026, 11, 20))
     names = []
     for subscriber in accepted:
         names.append(subscriber.first_name)
-    assert names == ["Maria", "Sara", "Tom", "Ines"]
+    assert names == ["Maria", "Ines"]
 
 
-def test_import_rejects_omar_lena_kofi_and_hana() -> None:
-    accepted, rejected = import_signups("data/new-signups.csv")
+def test_import_rejects_omar_lena_kofi_hana_sara_and_tom() -> None:
+    accepted, rejected = import_signups("data/new-signups.csv", date(2026, 11, 20))
     names = []
     for name, reason in rejected:
         names.append(name)
-    assert names == ["Omar", "Lena", "Kofi", "Hana"]
+    assert names == ["Omar", "Lena", "Kofi", "Hana", "Sara", "Tom"]
+
+
+def test_import_rejects_email_not_at_example_com() -> None:
+    accepted, rejected = import_signups("data/new-signups.csv", date(2026, 11, 20))
+    names = []
+    for name, reason in rejected:
+        names.append(name)
+    assert "Sara" in names
+
+
+def test_import_rejects_join_date_after_run_date() -> None:
+    accepted, rejected = import_signups("data/new-signups.csv", date(2026, 11, 20))
+    names = []
+    for name, reason in rejected:
+        names.append(name)
+    assert "Tom" in names

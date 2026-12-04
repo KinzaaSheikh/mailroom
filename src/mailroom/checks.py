@@ -1,3 +1,6 @@
+from pydantic import BaseModel
+
+
 def check_subject(issue_text: str) -> list[str]:
     problems = []
     parts = issue_text.split("Subject:", 1)
@@ -40,3 +43,39 @@ def check_issue(issue_text: str) -> list[str]:
         problems.append("missing footer")
 
     return problems
+
+
+class Issue(BaseModel):
+    subject: str
+    preview: str
+    text: str
+    links: list[str]
+
+    def personalize(self, first_name: str) -> str:
+        return self.text.replace("{{first_name}}", first_name)
+
+
+def line_after(text: str, label: str) -> str:
+    parts = text.split(label, 1)
+    if len(parts) < 2:
+        return ""
+    return parts[1].split("\n")[0].strip()
+
+
+def find_links(text: str) -> list[str]:
+    links = []
+    for part in text.split("](")[1:]:
+        links.append(part.split(")")[0])
+    return links
+
+
+def read_issue(path: str) -> Issue:
+    with open(path) as f:
+        text = f.read()
+    data = {
+        "subject": line_after(text, "Subject:"),
+        "preview": line_after(text, "Preview:"),
+        "text": text,
+        "links": find_links(text),
+    }
+    return Issue.model_validate(data)

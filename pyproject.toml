@@ -3,6 +3,7 @@ name = "mailroom"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.29.0",
     "pydantic[email]>=2.14.4",
 ]
 

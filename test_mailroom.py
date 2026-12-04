@@ -4,6 +4,9 @@ from mailroom.subscribers import count_subscribers, count_in_group, count_since,
 from mailroom.subscribers import import_signups
 from mailroom.checks import check_subject, check_issue, read_issue
 from mailroom.checks import address_problem, recipient_problem
+from mailroom.sending import server_settings, send_email, email_status
+
+import httpx
 
 
 def test_counts_total_subscribers() -> None:
@@ -210,3 +213,105 @@ def test_send_allows_recipients_at_example_com_and_resend_dev() -> None:
 
 def test_send_refuses_a_recipient_not_at_example_com_or_resend_dev() -> None:
     assert recipient_problem("sara.ali@gmail.com") != ""
+
+
+def fake_server(status: int, body: dict[str, str], requests: list[httpx.Request]) -> httpx.Client:
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(status, json=body)
+    return httpx.Client(transport=httpx.MockTransport(answer))
+
+
+def test_settings_come_from_the_environment() -> None:
+    environment = {"RESEND_API_URL": "http://localhost:5000", "RESEND_API_KEY": "re_test"}
+    assert server_settings(environment) == ("http://localhost:5000", "re_test")
+
+
+def test_settings_default_to_the_practice_server() -> None:
+    assert server_settings({}) == ("http://localhost:4000", "re_practice")
+
+
+def test_send_posts_the_email_with_the_key_and_returns_the_id() -> None:
+    requests: list[httpx.Request] = []
+    client = fake_server(200, {"id": "abc123"}, requests)
+    issue = read_issue("issues/issue-01.md")
+    result = send_email(client, "http://localhost:4000", "re_practice", "delivered@resend.dev", issue)
+    assert result == (200, "abc123")
+    request = requests[0]
+    assert request.method == "POST"
+    assert str(request.url) == "http://localhost:4000/emails"
+    assert request.headers["Authorization"] == "Bearer re_practice"
+    sent = httpx.Response(200, content=request.content).json()
+    assert sent["from"] == "onboarding@resend.dev"
+    assert sent["to"] == "delivered@resend.dev"
+    assert sent["subject"] == "The Steep Club opens Monday"
+    assert sent["text"] == issue.text
+
+
+def test_send_refuses_a_server_that_is_not_localhost_without_sending() -> None:
+    requests: list[httpx.Request] = []
+    client = fake_server(200, {"id": "abc123"}, requests)
+    issue = read_issue("issues/issue-01.md")
+    status, reason = send_email(client, "https://api.resend.com", "re_practice", "delivered@resend.dev", issue)
+    assert status == 0
+    assert "only localhost" in reason
+    assert requests == []
+
+
+def test_send_refuses_a_recipient_not_at_example_com_or_resend_dev_without_sending() -> None:
+    requests: list[httpx.Request] = []
+    client = fake_server(200, {"id": "abc123"}, requests)
+    issue = read_issue("issues/issue-01.md")
+    status, reason = send_email(client, "http://localhost:4000", "re_practice", "sara.ali@gmail.com", issue)
+    assert status == 0
+    assert "only @example.com and @resend.dev" in reason
+    assert requests == []
+
+
+def test_send_reports_a_server_error_with_its_message() -> None:
+    requests: list[httpx.Request] = []
+    client = fake_server(401, {"message": "API key is invalid"}, requests)
+    issue = read_issue("issues/issue-01.md")
+    result = send_email(client, "http://localhost:4000", "re_wrong", "delivered@resend.dev", issue)
+    assert result == (401, "API key is invalid")
+
+
+def test_email_status_gets_the_email_back_and_reads_its_last_event() -> None:
+    requests: list[httpx.Request] = []
+    client = fake_server(200, {"id": "abc123", "last_event": "delivered"}, requests)
+    assert email_status(client, "http://localhost:4000", "re_practice", "abc123") == "delivered"
+    request = requests[0]
+    assert request.method == "GET"
+    assert str(request.url) == "http://localhost:4000/emails/abc123"
+    assert request.headers["Authorization"] == "Bearer re_practice"
+
+
+def no_server() -> httpx.Client:
+    def answer(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("Connection refused", request=request)
+    return httpx.Client(transport=httpx.MockTransport(answer))
+
+
+def test_send_shows_the_server_message_for_a_422_and_never_retries() -> None:
+    requests: list[httpx.Request] = []
+    client = fake_server(422, {"message": "Missing `subject` field."}, requests)
+    issue = read_issue("issues/issue-01.md")
+    result = send_email(client, "http://localhost:4000", "re_practice", "delivered@resend.dev", issue)
+    assert result == (422, "Missing `subject` field.")
+    assert len(requests) == 1
+
+
+def test_email_status_says_the_id_is_unknown_for_a_404() -> None:
+    requests: list[httpx.Request] = []
+    client = fake_server(404, {"message": "Email not found"}, requests)
+    status = email_status(client, "http://localhost:4000", "re_practice", "does-not-exist")
+    assert "unknown" in status
+    assert "does-not-exist" in status
+
+
+def test_send_says_the_practice_server_is_not_running_and_how_to_start_it() -> None:
+    issue = read_issue("issues/issue-01.md")
+    status, reason = send_email(no_server(), "http://localhost:4000", "re_practice", "delivered@resend.dev", issue)
+    assert status == 0
+    assert "practice server is not running" in reason
+    assert "npx emulate@0.12.3 start --service resend" in reason

@@ -93,6 +93,23 @@ Kettlebird Tea, {{company_address}} · Unsubscribe: {{unsubscribe_url}}"""
     assert check_issue(text) == ["preview is too long"]
 
 
+ISSUE_01_PREVIEW = "Preview: Your monthly tea box, chosen by our blenders. Founding members get the first box free."
+
+
+def test_preview_that_is_the_subject_repeats_it() -> None:
+    with open("issues/issue-01.md") as f:
+        text = f.read()
+    text = text.replace(ISSUE_01_PREVIEW, "Preview: The Steep Club opens Monday")
+    assert check_issue(text) == ["preview repeats the subject"]
+
+
+def test_preview_that_contains_the_subject_in_any_case_repeats_it() -> None:
+    with open("issues/issue-01.md") as f:
+        text = f.read()
+    text = text.replace(ISSUE_01_PREVIEW, "Preview: Big news: the Steep Club opens Monday")
+    assert check_issue(text) == ["preview repeats the subject"]
+
+
 def test_missing_first_name_greeting_is_a_problem() -> None:
     text = """Subject: The Steep Club opens Monday
 Preview: Your monthly tea box, chosen by our blenders. Founding members get the first box free.

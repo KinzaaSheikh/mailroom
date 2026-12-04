@@ -17,6 +17,14 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
   at most 3 tries with growing waits. Every send has an idempotency key.
 - Send with a limit on how many requests run at once.
 - Commit and push after every step.
+- Every change goes on a branch and arrives as a pull request.
+- A pull request shows its evidence: it fills in the template in
+  .github/pull_request_template.md with the real output of pytest, pyright
+  and mailroom check, pasted as it ran, never retyped or summarized.
+- The checks must pass before a merge. The `checks` workflow
+  (.github/workflows/checks.yml) runs uv sync, pytest, pyright and
+  mailroom check on every issue for each pull request. master is protected:
+  it takes changes only through a pull request whose checks passed.
 - One module per job, in src/mailroom: subscribers and dates, the checks,
   sending, and the commands. Only the commands module prints.
 - Pass Subscriber and Issue objects around, never raw rows or raw text.

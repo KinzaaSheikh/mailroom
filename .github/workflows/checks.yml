@@ -1,0 +1,33 @@
+name: checks
+
+on:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: uv sync
+        run: uv sync --locked
+
+      - name: pytest
+        run: uv run pytest
+
+      - name: pyright
+        run: uv run pyright
+
+      - name: mailroom check on every issue
+        run: |
+          failed=0
+          for issue in issues/*.md; do
+            output=$(uv run mailroom check "$issue")
+            echo "$output"
+            if echo "$output" | grep -q "has problems"; then
+              failed=1
+            fi
+          done
+          exit $failed

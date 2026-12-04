@@ -1,6 +1,7 @@
 from datetime import date
 
 from mailroom.subscribers import count_subscribers, count_in_group, count_since, next_send_date, parse_date
+from mailroom.subscribers import import_signups
 from mailroom.checks import check_subject, check_issue, read_issue
 
 
@@ -155,3 +156,19 @@ def test_personalize_puts_first_name_in_and_leaves_unsubscribe_url() -> None:
     assert "Hi Ayesha," in text
     assert "{{first_name}}" not in text
     assert "{{unsubscribe_url}}" in text
+
+
+def test_import_accepts_maria_sara_tom_and_ines() -> None:
+    accepted, rejected = import_signups("data/new-signups.csv")
+    names = []
+    for subscriber in accepted:
+        names.append(subscriber.first_name)
+    assert names == ["Maria", "Sara", "Tom", "Ines"]
+
+
+def test_import_rejects_omar_lena_kofi_and_hana() -> None:
+    accepted, rejected = import_signups("data/new-signups.csv")
+    names = []
+    for name, reason in rejected:
+        names.append(name)
+    assert names == ["Omar", "Lena", "Kofi", "Hana"]

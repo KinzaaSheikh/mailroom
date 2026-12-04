@@ -14,6 +14,7 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
 - One module per job, in src/mailroom: subscribers and dates, the checks,
   and the commands. Only the commands module prints.
 - Pass Subscriber and Issue objects around, never raw rows or raw text.
+- Data from outside goes through the model before any code uses it.
 - Every function has type hints, and pyright must be clean
   (`uv run pyright` shows 0 errors).
 

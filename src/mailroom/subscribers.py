@@ -96,3 +96,18 @@ def import_signups(path: str, run_date: date) -> tuple[list[Subscriber], list[tu
             reason = f"{first_problem['loc'][0]}: {first_problem['msg']}"
             rejected.append((row[0], reason))
     return accepted, rejected
+
+
+def read_subscribers(path: str) -> list[Subscriber]:
+    subscribers = []
+    for row in read_rows(path):
+        data = {
+            "first_name": row[0],
+            "last_name": row[1],
+            "email": row[2],
+            "group": row[3],
+            "joined_on": row[4],
+            "consent": row[5],
+        }
+        subscribers.append(Subscriber.model_validate(data))
+    return subscribers

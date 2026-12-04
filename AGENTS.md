@@ -13,6 +13,7 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
 - The key and the server address come from the environment
   (RESEND_API_KEY, RESEND_API_URL), never from the code.
 - Handle each server status on purpose. Never retry a 4xx.
+- Send with a limit on how many requests run at once.
 - Commit and push after every step.
 - One module per job, in src/mailroom: subscribers and dates, the checks,
   sending, and the commands. Only the commands module prints.

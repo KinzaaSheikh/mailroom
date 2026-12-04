@@ -20,7 +20,7 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
 ## How I learn
 
 - I am new to Python.
-- I have completed up to 14.2 of https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/
+- I have completed up to 14.4 of https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/
   and I update this number as I learn.
 - Write only with what I have learned. If something new would really help,
   stop and tell me its name in one line. I decide.

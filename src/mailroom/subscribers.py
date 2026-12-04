@@ -64,7 +64,15 @@ def next_send_date(run_date: date) -> date:
     return next_month
 
 
-def import_signups(path: str) -> tuple[list[Subscriber], list[tuple[str, str]]]:
+def our_rules_problem(subscriber: Subscriber, run_date: date) -> str:
+    if not subscriber.email.endswith("@example.com"):
+        return "email: must be an @example.com address"
+    if subscriber.joined_on > run_date:
+        return f"joined_on: {subscriber.joined_on} is after the run date {run_date}"
+    return ""
+
+
+def import_signups(path: str, run_date: date) -> tuple[list[Subscriber], list[tuple[str, str]]]:
     accepted = []
     rejected = []
     for row in read_rows(path):
@@ -77,7 +85,12 @@ def import_signups(path: str) -> tuple[list[Subscriber], list[tuple[str, str]]]:
             "consent": row[5],
         }
         try:
-            accepted.append(Subscriber.model_validate(data))
+            subscriber = Subscriber.model_validate(data)
+            problem = our_rules_problem(subscriber, run_date)
+            if problem:
+                rejected.append((subscriber.first_name, problem))
+            else:
+                accepted.append(subscriber)
         except ValidationError as error:
             first_problem = error.errors()[0]
             reason = f"{first_problem['loc'][0]}: {first_problem['msg']}"

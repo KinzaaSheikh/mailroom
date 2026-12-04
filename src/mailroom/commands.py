@@ -34,7 +34,7 @@ def main() -> None:
     elif command == "next-send":
         print(f"Next send: {next_send_date(run_date)}")
     elif command == "import":
-        accepted, rejected = import_signups(args[1])
+        accepted, rejected = import_signups(args[1], run_date)
         for subscriber in accepted:
             print(f"accepted: {subscriber.first_name} {subscriber.last_name}")
         for name, reason in rejected:

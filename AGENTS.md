@@ -12,9 +12,10 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
 - Sending works only against localhost. The code refuses any other address.
 - The key and the server address come from the environment
   (RESEND_API_KEY, RESEND_API_URL), never from the code.
+- Handle each server status on purpose. Never retry a 4xx.
 - Commit and push after every step.
 - One module per job, in src/mailroom: subscribers and dates, the checks,
-  and the commands. Only the commands module prints.
+  sending, and the commands. Only the commands module prints.
 - Pass Subscriber and Issue objects around, never raw rows or raw text.
 - Data from outside goes through the model before any code uses it.
 - Every function has type hints, and pyright must be clean

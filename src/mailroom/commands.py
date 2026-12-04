@@ -1,5 +1,11 @@
+import os
 import sys
 from datetime import date
+
+import httpx
+
+from mailroom.checks import read_issue
+from mailroom.sending import server_settings, send_email, email_status
 
 from mailroom.subscribers import GROUPS, count_subscribers, count_in_group, count_since, parse_date, next_send_date, import_signups
 
@@ -39,3 +45,18 @@ def main() -> None:
             print(f"accepted: {subscriber.first_name} {subscriber.last_name}")
         for name, reason in rejected:
             print(f"rejected: {name} ({reason})")
+    elif command == "send-one":
+        to = get_option(args, "--to")
+        if to is None:
+            print("Usage: mailroom send-one <issue> --to <address>")
+            return
+        issue = read_issue(args[1])
+        url, key = server_settings(dict(os.environ))
+        client = httpx.Client()
+        status, result = send_email(client, url, key, to, issue)
+        if status != 200:
+            print(f"Not sent ({status}): {result}")
+            return
+        print(f"Status: {status}")
+        print(f"Id: {result}")
+        print(f"Email status: {email_status(client, url, key, result)}")

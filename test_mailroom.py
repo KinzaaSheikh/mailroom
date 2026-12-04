@@ -1,7 +1,7 @@
 from datetime import date
 
 from mailroom.subscribers import count_subscribers, count_in_group, count_since, next_send_date, parse_date
-from mailroom.checks import check_subject, check_issue
+from mailroom.checks import check_subject, check_issue, read_issue
 
 
 def test_counts_total_subscribers() -> None:
@@ -142,3 +142,16 @@ Thanks for reading!"""
 
 def test_counts_since_with_run_date_as_text() -> None:
     count_since("data/subscribers.csv", parse_date("2026-11-20"), 30)
+
+
+def test_issue_01_has_one_link() -> None:
+    issue = read_issue("issues/issue-01.md")
+    assert issue.links == ["https://kettlebird.example/steep-club"]
+
+
+def test_personalize_puts_first_name_in_and_leaves_unsubscribe_url() -> None:
+    issue = read_issue("issues/issue-01.md")
+    text = issue.personalize("Ayesha")
+    assert "Hi Ayesha," in text
+    assert "{{first_name}}" not in text
+    assert "{{unsubscribe_url}}" in text

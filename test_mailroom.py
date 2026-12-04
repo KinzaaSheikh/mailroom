@@ -6,7 +6,12 @@ from mailroom.checks import check_subject, check_issue, read_issue
 from mailroom.checks import address_problem, recipient_problem
 from mailroom.sending import server_settings, send_email, email_status
 
+import asyncio
+
 import httpx
+
+from mailroom.subscribers import read_subscribers
+from mailroom.sending import make_plan, send_plan_at_once
 
 
 def test_counts_total_subscribers() -> None:
@@ -315,3 +320,63 @@ def test_send_says_the_practice_server_is_not_running_and_how_to_start_it() -> N
     assert status == 0
     assert "practice server is not running" in reason
     assert "npx emulate@0.12.3 start --service resend" in reason
+
+
+def test_plan_has_one_entry_per_subscriber_starting_with_ayesha() -> None:
+    issue = read_issue("issues/issue-01.md")
+    plan = make_plan(issue, read_subscribers("data/subscribers.csv"), date(2026, 12, 7))
+    assert plan.run_date == date(2026, 12, 7)
+    assert len(plan.entries) == 24
+    first = plan.entries[0]
+    assert first.to == "ayesha.khan@example.com"
+    assert first.subject == "The Steep Club opens Monday"
+    assert "Hi Ayesha" in first.text
+    assert "12 Leaf Lane, Portland, OR 97201" in first.text
+    assert "https://kettlebird.example/unsubscribe" in first.text
+    assert "{{" not in first.text
+
+
+def test_sending_at_once_keeps_the_plan_order() -> None:
+    issue = read_issue("issues/issue-01.md")
+    plan = make_plan(issue, read_subscribers("data/subscribers.csv"), date(2026, 12, 7))
+    order: list[str] = []
+    for entry in plan.entries:
+        order.append(entry.to)
+
+    async def answer(request: httpx.Request) -> httpx.Response:
+        to = httpx.Response(200, content=request.content).json()["to"]
+        # The earliest entries answer slowest, so they finish last.
+        await asyncio.sleep(0.001 * (len(order) - order.index(to)))
+        return httpx.Response(200, json={"id": "id-" + to})
+
+    async def run() -> list[tuple[int, str]]:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+            return await send_plan_at_once(client, "http://localhost:4000", "re_practice", plan, 0, 5)
+
+    results = asyncio.run(run())
+    expected: list[tuple[int, str]] = []
+    for to in order:
+        expected.append((200, "id-" + to))
+    assert results == expected
+
+
+def test_sending_at_once_never_runs_more_than_five() -> None:
+    issue = read_issue("issues/issue-01.md")
+    plan = make_plan(issue, read_subscribers("data/subscribers.csv"), date(2026, 12, 7))
+    running = [0]
+    most = [0]
+
+    async def answer(request: httpx.Request) -> httpx.Response:
+        running[0] += 1
+        most[0] = max(most[0], running[0])
+        await asyncio.sleep(0.01)
+        running[0] -= 1
+        return httpx.Response(200, json={"id": "abc123"})
+
+    async def run() -> list[tuple[int, str]]:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+            return await send_plan_at_once(client, "http://localhost:4000", "re_practice", plan, 0, 5)
+
+    results = asyncio.run(run())
+    assert len(results) == 24
+    assert most[0] <= 5

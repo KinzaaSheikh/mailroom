@@ -212,3 +212,56 @@ def email_status(client: httpx.Client, url: str, key: str, email_id: str) -> str
     if response.status_code == 404:
         return f"unknown id: no email with the id {email_id}"
     return f"{response.status_code}: {server_message(response)}"
+
+
+class SentEmail(BaseModel):
+    id: str
+    to: str
+    status: int
+    error: str = ""
+
+
+class SentLog(BaseModel):
+    run_date: date
+    emails: list[SentEmail]
+
+
+def sent_log(plan: Plan, results: list[tuple[int, str]]) -> SentLog:
+    emails = []
+    for entry, (status, result) in zip(plan.entries, results):
+        if status == 200:
+            emails.append(SentEmail(id=result, to=entry.to, status=status))
+        else:
+            emails.append(SentEmail(id="", to=entry.to, status=status, error=result))
+    return SentLog(run_date=plan.run_date, emails=emails)
+
+
+def write_sent(log: SentLog, path: str) -> None:
+    with open(path, "w") as f:
+        f.write(log.model_dump_json(indent=2))
+
+
+def read_sent(path: str) -> SentLog:
+    with open(path) as f:
+        return SentLog.model_validate_json(f.read())
+
+
+def count_by_group(log: SentLog, subscribers: list[Subscriber]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for subscriber in subscribers:
+        counts[subscriber.group] = 0
+    for email in log.emails:
+        if email.status != 200:
+            continue
+        for subscriber in subscribers:
+            if subscriber.email == email.to:
+                counts[subscriber.group] += 1
+    return counts
+
+
+def failures(log: SentLog) -> list[SentEmail]:
+    failed = []
+    for email in log.emails:
+        if email.status != 200:
+            failed.append(email)
+    return failed

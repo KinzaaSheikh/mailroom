@@ -3,6 +3,7 @@ from datetime import date
 from mailroom.subscribers import count_subscribers, count_in_group, count_since, next_send_date, parse_date
 from mailroom.subscribers import import_signups
 from mailroom.checks import check_subject, check_issue, read_issue
+from mailroom.checks import address_problem, recipient_problem
 
 
 def test_counts_total_subscribers() -> None:
@@ -188,3 +189,24 @@ def test_import_rejects_join_date_after_run_date() -> None:
     for name, reason in rejected:
         names.append(name)
     assert "Tom" in names
+
+
+def test_send_allows_the_practice_server_on_localhost() -> None:
+    assert address_problem("http://localhost:4000") == ""
+
+
+def test_send_refuses_an_address_that_is_not_localhost() -> None:
+    assert address_problem("https://api.resend.com") != ""
+
+
+def test_send_refuses_an_address_that_only_starts_with_localhost() -> None:
+    assert address_problem("http://localhost.evil.example:4000") != ""
+
+
+def test_send_allows_recipients_at_example_com_and_resend_dev() -> None:
+    assert recipient_problem("ayesha.khan@example.com") == ""
+    assert recipient_problem("delivered@resend.dev") == ""
+
+
+def test_send_refuses_a_recipient_not_at_example_com_or_resend_dev() -> None:
+    assert recipient_problem("sara.ali@gmail.com") != ""

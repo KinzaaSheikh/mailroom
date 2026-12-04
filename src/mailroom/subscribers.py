@@ -1,6 +1,18 @@
 from datetime import date, datetime, timedelta
+from typing import Literal
+
+from pydantic import BaseModel, EmailStr, Field, ValidationError
 
 GROUPS = ["tea-curious", "gift-buyers", "daily-drinkers"]
+
+
+class Subscriber(BaseModel):
+    first_name: str
+    last_name: str
+    email: EmailStr
+    group: Literal["tea-curious", "gift-buyers", "daily-drinkers"]
+    joined_on: date
+    consent: str = Field(min_length=1)
 
 
 def read_rows(path: str) -> list[list[str]]:
@@ -50,3 +62,24 @@ def next_send_date(run_date: date) -> date:
     while next_month.weekday() != 0:
         next_month += timedelta(days=1)
     return next_month
+
+
+def import_signups(path: str) -> tuple[list[Subscriber], list[tuple[str, str]]]:
+    accepted = []
+    rejected = []
+    for row in read_rows(path):
+        data = {
+            "first_name": row[0],
+            "last_name": row[1],
+            "email": row[2],
+            "group": row[3],
+            "joined_on": row[4],
+            "consent": row[5],
+        }
+        try:
+            accepted.append(Subscriber.model_validate(data))
+        except ValidationError as error:
+            first_problem = error.errors()[0]
+            reason = f"{first_problem['loc'][0]}: {first_problem['msg']}"
+            rejected.append((row[0], reason))
+    return accepted, rejected

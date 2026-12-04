@@ -1,7 +1,7 @@
 import sys
 from datetime import date
 
-from mailroom.subscribers import GROUPS, count_subscribers, count_in_group, count_since, parse_date, next_send_date
+from mailroom.subscribers import GROUPS, count_subscribers, count_in_group, count_since, parse_date, next_send_date, import_signups
 
 
 def get_option(args: list[str], name: str) -> str | None:
@@ -33,3 +33,9 @@ def main() -> None:
                 print(f"{group}: {count_in_group(path, group)}")
     elif command == "next-send":
         print(f"Next send: {next_send_date(run_date)}")
+    elif command == "import":
+        accepted, rejected = import_signups(args[1])
+        for subscriber in accepted:
+            print(f"accepted: {subscriber.first_name} {subscriber.last_name}")
+        for name, reason in rejected:
+            print(f"rejected: {name} ({reason})")

@@ -410,19 +410,20 @@ def test_resend_package_sends_the_same_email_and_returns_the_id() -> None:
     fake = FakeResendClient(200, {"id": "abc123"})
     resend.default_http_client = fake
     issue = read_issue("issues/issue-01.md")
-    entry = PlanEntry(to="delivered@resend.dev", subject=issue.subject, text=issue.text)
+    entry = PlanEntry(to="delivered@resend.dev", subject=issue.subject, text=issue.text, idempotency_key="issue-01/delivered@resend.dev")
     assert send_entry_with_resend("http://localhost:4000", "re_practice", entry) == (200, "abc123")
     method, url, headers, sent = fake.calls[0]
     assert method == "post"
     assert url == "http://localhost:4000/emails"
     assert headers["Authorization"] == "Bearer re_practice"
+    assert headers["Idempotency-Key"] == "issue-01/delivered@resend.dev"
     assert sent == {"from": "onboarding@resend.dev", "to": "delivered@resend.dev", "subject": issue.subject, "text": issue.text}
 
 
 def test_resend_package_shows_the_server_message_for_a_422_once() -> None:
     fake = FakeResendClient(422, {"statusCode": "422", "name": "validation_error", "message": "Missing `subject` field."})
     resend.default_http_client = fake
-    entry = PlanEntry(to="delivered@resend.dev", subject="", text="Hello")
+    entry = PlanEntry(to="delivered@resend.dev", subject="", text="Hello", idempotency_key="test/delivered@resend.dev")
     assert send_entry_with_resend("http://localhost:4000", "re_practice", entry) == (422, "Missing `subject` field.")
     assert len(fake.calls) == 1
 
@@ -430,7 +431,7 @@ def test_resend_package_shows_the_server_message_for_a_422_once() -> None:
 def test_resend_package_refuses_a_server_that_is_not_localhost_without_sending() -> None:
     fake = FakeResendClient(200, {"id": "abc123"})
     resend.default_http_client = fake
-    entry = PlanEntry(to="delivered@resend.dev", subject="Hi", text="Hello")
+    entry = PlanEntry(to="delivered@resend.dev", subject="Hi", text="Hello", idempotency_key="test/delivered@resend.dev")
     status, reason = send_entry_with_resend("https://api.resend.com", "re_practice", entry)
     assert status == 0
     assert "only localhost" in reason

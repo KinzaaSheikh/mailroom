@@ -46,6 +46,7 @@ def check_issue(issue_text: str) -> list[str]:
 
 
 class Issue(BaseModel):
+    name: str
     subject: str
     preview: str
     text: str
@@ -72,7 +73,9 @@ def find_links(text: str) -> list[str]:
 def read_issue(path: str) -> Issue:
     with open(path) as f:
         text = f.read()
+    file_name = path.replace("\\", "/").split("/")[-1]
     data = {
+        "name": file_name.removesuffix(".md"),
         "subject": line_after(text, "Subject:"),
         "preview": line_after(text, "Preview:"),
         "text": text,

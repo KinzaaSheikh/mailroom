@@ -13,6 +13,8 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
 - Commit and push after every step.
 - One module per job, in src/mailroom: subscribers and dates, the checks,
   and the commands. Only the commands module prints.
+- Every function has type hints, and pyright must be clean
+  (`uv run pyright` shows 0 errors).
 
 ## How I learn
 

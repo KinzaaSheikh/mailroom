@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 GROUPS = ["tea-curious", "gift-buyers", "daily-drinkers"]
 
 
-def read_rows(path):
+def read_rows(path: str) -> list[list[str]]:
     file = open(path)
     lines = file.readlines()
     file.close()
@@ -16,11 +16,11 @@ def read_rows(path):
     return rows
 
 
-def count_subscribers(path):
+def count_subscribers(path: str) -> int:
     return len(read_rows(path))
 
 
-def count_in_group(path, group):
+def count_in_group(path: str, group: str) -> int:
     count = 0
     for row in read_rows(path):
         if row[3] == group:
@@ -28,11 +28,11 @@ def count_in_group(path, group):
     return count
 
 
-def parse_date(text):
+def parse_date(text: str) -> date:
     return datetime.strptime(text, "%Y-%m-%d").date()
 
 
-def count_since(path, run_date, days):
+def count_since(path: str, run_date: date, days: int) -> int:
     count = 0
     for row in read_rows(path):
         joined = parse_date(row[4])
@@ -41,7 +41,7 @@ def count_since(path, run_date, days):
     return count
 
 
-def next_send_date(run_date):
+def next_send_date(run_date: date) -> date:
     if run_date.month == 12:
         next_month = date(run_date.year + 1, 1, 1)
     else:

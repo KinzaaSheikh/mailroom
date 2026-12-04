@@ -1,4 +1,4 @@
-def check_subject(issue_text):
+def check_subject(issue_text: str) -> list[str]:
     problems = []
     parts = issue_text.split("Subject:", 1)
     if len(parts) < 2:
@@ -14,7 +14,7 @@ def check_subject(issue_text):
     return problems
 
 
-def check_issue(issue_text):
+def check_issue(issue_text: str) -> list[str]:
     problems = []
 
     for problem in check_subject(issue_text):

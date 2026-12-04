@@ -4,14 +4,14 @@ from datetime import date
 from mailroom.subscribers import GROUPS, count_subscribers, count_in_group, count_since, parse_date, next_send_date
 
 
-def get_option(args, name):
+def get_option(args: list[str], name: str) -> str | None:
     if name in args:
         index = args.index(name)
         return args[index + 1]
     return None
 
 
-def main():
+def main() -> None:
     args = sys.argv[1:]
     command = args[0]
     path = "data/subscribers.csv"

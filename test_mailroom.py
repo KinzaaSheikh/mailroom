@@ -1,65 +1,65 @@
 from datetime import date
 
-from mailroom.subscribers import count_subscribers, count_in_group, count_since, next_send_date
+from mailroom.subscribers import count_subscribers, count_in_group, count_since, next_send_date, parse_date
 from mailroom.checks import check_subject, check_issue
 
 
-def test_counts_total_subscribers():
+def test_counts_total_subscribers() -> None:
     assert count_subscribers("data/subscribers.csv") == 24
 
 
-def test_counts_subscribers_in_each_group():
+def test_counts_subscribers_in_each_group() -> None:
     assert count_in_group("data/subscribers.csv", "tea-curious") == 8
     assert count_in_group("data/subscribers.csv", "gift-buyers") == 8
     assert count_in_group("data/subscribers.csv", "daily-drinkers") == 8
 
 
-def test_counts_subscribers_joined_in_last_30_days():
+def test_counts_subscribers_joined_in_last_30_days() -> None:
     assert count_since("data/subscribers.csv", date(2026, 11, 20), 30) == 7
 
 
-def test_next_send_is_first_monday_of_next_month():
+def test_next_send_is_first_monday_of_next_month() -> None:
     assert next_send_date(date(2026, 11, 20)) == date(2026, 12, 7)
     assert next_send_date(date(2026, 12, 7)) == date(2027, 1, 4)
 
 
-def test_subject_with_no_problems():
+def test_subject_with_no_problems() -> None:
     assert check_subject("Subject: The Steep Club opens Monday") == []
 
 
-def test_subject_at_fifty_characters_has_no_problems():
+def test_subject_at_fifty_characters_has_no_problems() -> None:
     assert check_subject("Subject: Your Steep Club box ships on Monday with new teas.") == []
 
 
-def test_subject_over_fifty_characters_is_too_long():
+def test_subject_over_fifty_characters_is_too_long() -> None:
     assert check_subject("Subject: Your Steep Club box ships on Monday with fresh teas") == ["too long"]
 
 
-def test_empty_subject_is_a_problem():
+def test_empty_subject_is_a_problem() -> None:
     assert check_subject("Subject: ") == ["empty"]
 
 
-def test_subject_of_only_spaces_is_a_problem():
+def test_subject_of_only_spaces_is_a_problem() -> None:
     assert check_subject("Subject:    ") == ["empty"]
 
 
-def test_missing_subject_line_is_a_problem():
+def test_missing_subject_line_is_a_problem() -> None:
     assert check_subject("Preview: something") == ["missing"]
 
 
-def test_subject_length_counts_the_emoji_as_two_characters():
+def test_subject_length_counts_the_emoji_as_two_characters() -> None:
     # 👍🏽 is two code points (thumbs up + skin tone), so len() counts this
     # subject as 51, even though it looks like 50 characters.
     assert check_subject("Subject: 👍🏽 Thanks for joining the Steep Club this season!!!") == ["too long"]
 
 
-def test_issue_01_has_no_problems():
+def test_issue_01_has_no_problems() -> None:
     with open("issues/issue-01.md") as f:
         text = f.read()
     assert check_issue(text) == []
 
 
-def test_preview_over_ninety_characters_is_too_long():
+def test_preview_over_ninety_characters_is_too_long() -> None:
     text = """Subject: The Steep Club opens Monday
 Preview: Your monthly tea box, chosen by our blenders. Founding members get the first full box free.
 
@@ -79,7 +79,7 @@ Kettlebird Tea, {{company_address}} · Unsubscribe: {{unsubscribe_url}}"""
     assert check_issue(text) == ["preview is too long"]
 
 
-def test_missing_first_name_greeting_is_a_problem():
+def test_missing_first_name_greeting_is_a_problem() -> None:
     text = """Subject: The Steep Club opens Monday
 Preview: Your monthly tea box, chosen by our blenders. Founding members get the first box free.
 
@@ -99,7 +99,7 @@ Kettlebird Tea, {{company_address}} · Unsubscribe: {{unsubscribe_url}}"""
     assert check_issue(text) == ["missing greeting"]
 
 
-def test_two_links_is_a_problem():
+def test_two_links_is_a_problem() -> None:
     text = """Subject: The Steep Club opens Monday
 Preview: Your monthly tea box, chosen by our blenders. Founding members get the first box free.
 
@@ -121,7 +121,7 @@ Kettlebird Tea, {{company_address}} · Unsubscribe: {{unsubscribe_url}}"""
     assert check_issue(text) == ["must have exactly one link"]
 
 
-def test_missing_footer_and_greeting_is_two_problems():
+def test_missing_footer_and_greeting_is_two_problems() -> None:
     text = """Subject: The Steep Club opens Monday
 Preview: Your monthly tea box, chosen by our blenders. Founding members get the first box free.
 
@@ -138,3 +138,7 @@ The Kettlebird Tea team
 
 Thanks for reading!"""
     assert check_issue(text) == ["missing greeting", "missing footer"]
+
+
+def test_counts_since_with_run_date_as_text() -> None:
+    count_since("data/subscribers.csv", parse_date("2026-11-20"), 30)

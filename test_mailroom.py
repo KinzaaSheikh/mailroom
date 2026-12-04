@@ -15,7 +15,7 @@ import resend
 import resend.http_client
 
 from mailroom.subscribers import read_subscribers
-from mailroom.sending import make_plan, send_plan_at_once, PlanEntry, send_entry_with_resend
+from mailroom.sending import make_plan, send_plan_at_once, PlanEntry, send_entry_with_resend, send_entry
 
 
 def test_counts_total_subscribers() -> None:
@@ -435,3 +435,104 @@ def test_resend_package_refuses_a_server_that_is_not_localhost_without_sending()
     assert status == 0
     assert "only localhost" in reason
     assert fake.calls == []
+
+
+def answers_in_turn(answers: list[httpx.Response | None], requests: list[httpx.Request]) -> httpx.Client:
+    # None means: no connection on this try.
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        response = answers[len(requests) - 1]
+        if response is None:
+            raise httpx.ConnectError("Connection refused", request=request)
+        return response
+    return httpx.Client(transport=httpx.MockTransport(answer))
+
+
+def issue_01_entry() -> PlanEntry:
+    issue = read_issue("issues/issue-01.md")
+    return make_plan(issue, read_subscribers("data/subscribers.csv"), date(2026, 12, 7)).entries[0]
+
+
+def test_issue_name_comes_from_its_file() -> None:
+    assert read_issue("issues/issue-01.md").name == "issue-01"
+
+
+def test_idempotency_key_is_made_from_the_issue_and_the_recipient() -> None:
+    requests: list[httpx.Request] = []
+    client = fake_server(200, {"id": "abc123"}, requests)
+    send_entry(client, "http://localhost:4000", "re_practice", issue_01_entry(), [0, 0])
+    send_entry(client, "http://localhost:4000", "re_practice", issue_01_entry(), [0, 0])
+    assert requests[0].headers["Idempotency-Key"] == "issue-01/ayesha.khan@example.com"
+    assert requests[1].headers["Idempotency-Key"] == "issue-01/ayesha.khan@example.com"
+
+
+def test_retries_after_no_connection_at_most_three_tries() -> None:
+    requests: list[httpx.Request] = []
+    client = answers_in_turn([None, None, None, None], requests)
+    status, reason = send_entry(client, "http://localhost:4000", "re_practice", issue_01_entry(), [0, 0])
+    assert len(requests) == 3
+    assert status == 0
+    assert "practice server is not running" in reason
+
+
+def test_retries_after_a_timeout() -> None:
+    requests: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            raise httpx.ReadTimeout("timed out", request=request)
+        return httpx.Response(200, json={"id": "abc123"})
+
+    client = httpx.Client(transport=httpx.MockTransport(answer))
+    assert send_entry(client, "http://localhost:4000", "re_practice", issue_01_entry(), [0, 0]) == (200, "abc123")
+    assert len(requests) == 2
+
+
+def test_retries_after_a_429_and_a_5xx_then_sends() -> None:
+    requests: list[httpx.Request] = []
+    answers: list[httpx.Response | None] = [
+        httpx.Response(429, json={"message": "Too many requests"}),
+        httpx.Response(503, json={"message": "Unavailable"}),
+        httpx.Response(200, json={"id": "abc123"}),
+    ]
+    client = answers_in_turn(answers, requests)
+    assert send_entry(client, "http://localhost:4000", "re_practice", issue_01_entry(), [0, 0]) == (200, "abc123")
+    assert len(requests) == 3
+
+
+def test_retry_keeps_the_same_idempotency_key() -> None:
+    requests: list[httpx.Request] = []
+    answers: list[httpx.Response | None] = [None, httpx.Response(200, json={"id": "abc123"})]
+    client = answers_in_turn(answers, requests)
+    send_entry(client, "http://localhost:4000", "re_practice", issue_01_entry(), [0, 0])
+    assert requests[0].headers["Idempotency-Key"] == requests[1].headers["Idempotency-Key"]
+
+
+def test_never_retries_a_4xx() -> None:
+    for status in [400, 401, 404, 409, 422]:
+        requests: list[httpx.Request] = []
+        client = fake_server(status, {"message": "no"}, requests)
+        assert send_entry(client, "http://localhost:4000", "re_practice", issue_01_entry(), [0, 0]) == (status, "no")
+        assert len(requests) == 1
+
+
+def test_sending_at_once_also_retries_a_5xx() -> None:
+    issue = read_issue("issues/issue-01.md")
+    plan = make_plan(issue, read_subscribers("data/subscribers.csv"), date(2026, 12, 7))
+    tries: list[str] = []
+
+    async def answer(request: httpx.Request) -> httpx.Response:
+        to = httpx.Response(200, content=request.content).json()["to"]
+        tries.append(to)
+        if tries.count(to) == 1:
+            return httpx.Response(503, json={"message": "Unavailable"})
+        return httpx.Response(200, json={"id": "id-" + to})
+
+    async def run() -> list[tuple[int, str]]:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as client:
+            return await send_plan_at_once(client, "http://localhost:4000", "re_practice", plan, 0, 5, [0, 0])
+
+    results = asyncio.run(run())
+    assert len(tries) == 48
+    assert results[0] == (200, "id-ayesha.khan@example.com")

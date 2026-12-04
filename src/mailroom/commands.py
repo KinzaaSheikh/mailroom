@@ -8,6 +8,7 @@ import httpx
 
 from mailroom.checks import check_issue, read_issue
 from mailroom.sending import Plan, server_settings, send_email, email_status, make_plan, send_plan, send_plan_at_once
+from mailroom.sending import sent_log, write_sent, read_sent, count_by_group, failures
 
 from mailroom.subscribers import GROUPS, count_subscribers, count_in_group, count_since, parse_date, next_send_date, import_signups, read_subscribers
 
@@ -95,3 +96,19 @@ def main() -> None:
             else:
                 print(f"Not sent to {entry.to} ({status}): {result}")
         print(f"Sent {sent} of {len(plan.entries)} in {seconds:.2f} seconds")
+        os.makedirs("outbox", exist_ok=True)
+        write_sent(sent_log(plan, results), "outbox/sent.json")
+        print("Wrote outbox/sent.json")
+    elif command == "report":
+        log = read_sent("outbox/sent.json")
+        print(f"Report for the send on {log.run_date}")
+        counts = count_by_group(log, read_subscribers(path))
+        for group in GROUPS:
+            print(f"{group}: {counts[group]}")
+        failed = failures(log)
+        if failed:
+            print(f"Failures: {len(failed)}")
+            for email in failed:
+                print(f"  {email.to} ({email.status}): {email.error}")
+        else:
+            print("Failures: none")

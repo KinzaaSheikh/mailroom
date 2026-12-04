@@ -7,11 +7,15 @@ from mailroom.checks import address_problem, recipient_problem
 from mailroom.sending import server_settings, send_email, email_status
 
 import asyncio
+from collections.abc import Mapping
+from typing import Any
 
 import httpx
+import resend
+import resend.http_client
 
 from mailroom.subscribers import read_subscribers
-from mailroom.sending import make_plan, send_plan_at_once
+from mailroom.sending import make_plan, send_plan_at_once, PlanEntry, send_entry_with_resend
 
 
 def test_counts_total_subscribers() -> None:
@@ -380,3 +384,54 @@ def test_sending_at_once_never_runs_more_than_five() -> None:
     results = asyncio.run(run())
     assert len(results) == 24
     assert most[0] <= 5
+
+
+class FakeResendClient(resend.http_client.HTTPClient):
+    def __init__(self, status: int, body: dict[str, str]) -> None:
+        self.status = status
+        self.body = body
+        self.calls: list[tuple[str, str, Mapping[str, str], object]] = []
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str],
+        json: dict[str, object] | list[object] | None = None,
+        files: dict[str, Any] | None = None,
+        data: dict[str, str] | None = None,
+    ) -> tuple[bytes, int, Mapping[str, str]]:
+        self.calls.append((method, url, headers, json))
+        content = httpx.Response(self.status, json=self.body).content
+        return content, self.status, {"content-type": "application/json"}
+
+
+def test_resend_package_sends_the_same_email_and_returns_the_id() -> None:
+    fake = FakeResendClient(200, {"id": "abc123"})
+    resend.default_http_client = fake
+    issue = read_issue("issues/issue-01.md")
+    entry = PlanEntry(to="delivered@resend.dev", subject=issue.subject, text=issue.text)
+    assert send_entry_with_resend("http://localhost:4000", "re_practice", entry) == (200, "abc123")
+    method, url, headers, sent = fake.calls[0]
+    assert method == "post"
+    assert url == "http://localhost:4000/emails"
+    assert headers["Authorization"] == "Bearer re_practice"
+    assert sent == {"from": "onboarding@resend.dev", "to": "delivered@resend.dev", "subject": issue.subject, "text": issue.text}
+
+
+def test_resend_package_shows_the_server_message_for_a_422_once() -> None:
+    fake = FakeResendClient(422, {"statusCode": "422", "name": "validation_error", "message": "Missing `subject` field."})
+    resend.default_http_client = fake
+    entry = PlanEntry(to="delivered@resend.dev", subject="", text="Hello")
+    assert send_entry_with_resend("http://localhost:4000", "re_practice", entry) == (422, "Missing `subject` field.")
+    assert len(fake.calls) == 1
+
+
+def test_resend_package_refuses_a_server_that_is_not_localhost_without_sending() -> None:
+    fake = FakeResendClient(200, {"id": "abc123"})
+    resend.default_http_client = fake
+    entry = PlanEntry(to="delivered@resend.dev", subject="Hi", text="Hello")
+    status, reason = send_entry_with_resend("https://api.resend.com", "re_practice", entry)
+    assert status == 0
+    assert "only localhost" in reason
+    assert fake.calls == []

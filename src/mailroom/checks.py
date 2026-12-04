@@ -79,3 +79,18 @@ def read_issue(path: str) -> Issue:
         "links": find_links(text),
     }
     return Issue.model_validate(data)
+
+
+def address_problem(address: str) -> str:
+    after_scheme = address.split("://", 1)[-1]
+    host_and_port = after_scheme.split("/")[0]
+    host = host_and_port.split(":")[0]
+    if host != "localhost":
+        return f"refusing to send to {address}: only localhost is allowed"
+    return ""
+
+
+def recipient_problem(email: str) -> str:
+    if email.endswith("@example.com") or email.endswith("@resend.dev"):
+        return ""
+    return f"refusing to send to {email}: only @example.com and @resend.dev are allowed"

@@ -9,7 +9,9 @@ It reads the subscribers, checks an issue, and sends it to a practice mail serve
 - Python 3.12 or newer.
 - Never use a real person's email address. Use @example.com for subscribers,
   and @resend.dev for practice sends.
-- Sending works only against the practice server on localhost.
+- Sending works only against localhost. The code refuses any other address.
+- The key and the server address come from the environment
+  (RESEND_API_KEY, RESEND_API_URL), never from the code.
 - Commit and push after every step.
 - One module per job, in src/mailroom: subscribers and dates, the checks,
   and the commands. Only the commands module prints.

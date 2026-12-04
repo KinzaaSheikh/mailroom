@@ -7,6 +7,7 @@ from mailroom.checks import address_problem, recipient_problem
 from mailroom.sending import server_settings, send_email, email_status
 
 import asyncio
+from pathlib import Path
 from collections.abc import Mapping
 from typing import Any
 
@@ -16,6 +17,7 @@ import resend.http_client
 
 from mailroom.subscribers import read_subscribers
 from mailroom.sending import make_plan, send_plan_at_once, PlanEntry, send_entry_with_resend, send_entry
+from mailroom.sending import send_plan, sent_log, write_sent, read_sent, count_by_group, failures
 
 
 def test_counts_total_subscribers() -> None:
@@ -537,3 +539,20 @@ def test_sending_at_once_also_retries_a_5xx() -> None:
     results = asyncio.run(run())
     assert len(tries) == 48
     assert results[0] == (200, "id-ayesha.khan@example.com")
+
+
+def test_report_after_sending_to_all_24_says_8_per_group_and_no_failures(tmp_path: Path) -> None:
+    subscribers = read_subscribers("data/subscribers.csv")
+    plan = make_plan(read_issue("issues/issue-01.md"), subscribers, date(2026, 12, 7))
+    requests: list[httpx.Request] = []
+    results = send_plan(fake_server(200, {"id": "abc123"}, requests), "http://localhost:4000", "re_practice", plan, 0)
+    sent_path = str(tmp_path / "sent.json")
+    write_sent(sent_log(plan, results), sent_path)
+
+    log = read_sent(sent_path)
+    assert len(log.emails) == 24
+    assert log.emails[0].id == "abc123"
+    assert log.emails[0].to == "ayesha.khan@example.com"
+    assert log.emails[0].status == 200
+    assert count_by_group(log, subscribers) == {"tea-curious": 8, "gift-buyers": 8, "daily-drinkers": 8}
+    assert failures(log) == []
